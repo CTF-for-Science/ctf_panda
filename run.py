@@ -2,6 +2,7 @@ import os
 os.environ["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
 import argparse
 import yaml
+import pickle
 import numpy as np
 from pathlib import Path
 import datetime
@@ -9,6 +10,9 @@ from ctf4science.data_module import load_dataset, parse_pair_ids, get_prediction
 from ctf4science.eval_module import evaluate, save_results
 from ctf4science.visualization_module import Visualization
 from ctf_panda import PandaModel
+
+pickle_dir = Path(__file__).parent / "pickles"
+pickle_dir.mkdir(parents=True, exist_ok=True)
 
 
 def main(config_path: str):
@@ -59,6 +63,9 @@ def main(config_path: str):
         
         # Generate predictions
         pred_data = model.predict()
+
+        with open(pickle_dir / f"pred_data_{pair_id}_{dataset_name}.pkl", "wb") as f:
+            pickle.dump(pred_data, f)
 
         # Evaluate predictions using default metrics
         results = evaluate(dataset_name, pair_id, pred_data)

@@ -62,7 +62,7 @@ class PandaModel:
             self.model_pipeline = PatchTSTPipeline.from_pretrained(
                 mode="predict",
                 pretrain_path=self.config['model']['weights'],
-                device_map="cpu",#"cuda:0",
+                device_map="cpu",
                 torch_dtype=torch.float32,
             )
 

@@ -1,0 +1,9 @@
+dataset:
+  name: msfr
+  pair_id: 2  # Example: run on sub-datasets 1 to 3
+model:
+  name: Panda
+  zero_shot: True  # Use foundation model in zero-shot mode
+  weights: "GilpinLab/panda_mlm" # Pre-trained weights for the Panda model
+  normalize: False  # Normalize the data
+  context_length: -1  # Maximum length of the context for the foundation model
