@@ -5,9 +5,7 @@ from typing import Dict, Optional
 import torch
 
 from panda.patchtst.pipeline import PatchTSTPipeline
-from panda.utils import (
-    apply_custom_style,
-    plot_trajs_multivariate, safe_standardize
+from panda.utils.data_utils import (safe_standardize
 )
 
 from panda.utils.train_utils import load_patchtst_model
@@ -62,7 +60,7 @@ class PandaModel:
             self.model_pipeline = PatchTSTPipeline.from_pretrained(
                 mode="predict",
                 pretrain_path=self.config['model']['weights'],
-                device_map="cpu",
+                device_map="cpu",#"cuda:0",
                 torch_dtype=torch.float32,
             )
 

@@ -2,7 +2,6 @@ import os
 os.environ["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
 import argparse
 import yaml
-import pickle
 import numpy as np
 from pathlib import Path
 import datetime
@@ -10,9 +9,6 @@ from ctf4science.data_module import load_dataset, parse_pair_ids, get_prediction
 from ctf4science.eval_module import evaluate, save_results
 from ctf4science.visualization_module import Visualization
 from ctf_panda import PandaModel
-
-pickle_dir = Path(__file__).parent / "pickles"
-pickle_dir.mkdir(parents=True, exist_ok=True)
 
 
 def main(config_path: str):
@@ -55,17 +51,52 @@ def main(config_path: str):
         prediction_timesteps = get_prediction_timesteps(dataset_name, pair_id)
         training_timesteps = get_training_timesteps(dataset_name, pair_id)
 
-        # Initialize the model with the config and train_data
-        model = PandaModel(config, train_data, init_data, training_timesteps, prediction_timesteps, pair_id)
-                
-        # Train the model
-        model.train()
-        
-        # Generate predictions
-        pred_data = model.predict()
+        if dataset_name.lower() == "msfr":
+            if pair_id in [8,9]:
+                train_data=init_data
+            feature_dim = train_data.shape[1]
+            split = 5
+            block = feature_dim // split
+            if block * split != feature_dim:
+                raise ValueError(f"MSFR split expects feature_dim divisible by {split}; got feature_dim={feature_dim}")
 
-        with open(pickle_dir / f"pred_data_{pair_id}_{dataset_name}.pkl", "wb") as f:
-            pickle.dump(pred_data, f)
+            pred_len = prediction_timesteps.shape[0]
+            pred_data = np.empty((pred_len, feature_dim), dtype=train_data.dtype)
+
+            model_pipeline = None
+            print("Prediction started")
+            for ii in range(split):
+                print(f"Predicting Block {ii + 1}/{split}")
+
+                td = train_data[:, ii * block : (ii + 1) * block]
+                init_block = None
+                if init_data is not None:
+                    init_block = init_data[:, ii * block : (ii + 1) * block]
+
+                model = PandaModel(config, td, init_block, training_timesteps, prediction_timesteps, pair_id)
+                if model_pipeline is None:
+                    model.train()
+                    model_pipeline = model.model_pipeline
+                else:
+                    model.model_pipeline = model_pipeline
+
+                pred_block = model.predict()
+                pred_data[:, ii * block : (ii + 1) * block] = pred_block
+                del model
+            print("Prediction done")
+        else:
+            # Initialize the model with the config and train_data
+            model = PandaModel(config, train_data, init_data, training_timesteps, prediction_timesteps, pair_id)
+                    
+            # Train the model
+            model.train()
+            
+            print("Prediction started")
+
+            # Generate predictions
+            pred_data = model.predict()
+
+            print("Prediction done")
 
         # Evaluate predictions using default metrics
         results = evaluate(dataset_name, pair_id, pred_data)
@@ -80,10 +111,10 @@ def main(config_path: str):
             'metrics': results
         })
 
-        # Generate and save visualizations that are applicable to this dataset
-        for plot_type in applicable_plots:
-            fig = viz.plot_from_batch(dataset_name, pair_id, results_directory, plot_type=plot_type)
-            viz.save_figure_results(fig, dataset_name, model_name, batch_id, pair_id, plot_type, results_directory)
+        # # Generate and save visualizations that are applicable to this dataset
+        # for plot_type in applicable_plots:
+        #     fig = viz.plot_from_batch(dataset_name, pair_id, results_directory, plot_type=plot_type)
+        #     viz.save_figure_results(fig, dataset_name, model_name, batch_id, pair_id, plot_type, results_directory)
 
     # Save aggregated batch results
     with open(results_directory.parent / 'batch_results.yaml', 'w') as f:
@@ -95,6 +126,6 @@ if __name__ == "__main__":
     parser.add_argument('config', type=str, help="Path to the configuration file")
     args = parser.parse_args()
     main(args.config)
-    #main("models/ctf_panda/config/config0_Lorenz.yaml")
-    #main("models/ctf_panda/config/config0_KS.yaml")
+    # main("models/ctf_koopman/config/optimal_params_msfr_2.yaml")
+    # main("models/ctf_panda/config/config1_msfr.yaml")
     # main("models/ctf_panda/config/config_ODE_Lorenz_9_optimized.yaml")
